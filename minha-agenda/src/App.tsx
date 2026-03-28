@@ -30,7 +30,8 @@ import {
   parseISO,
   isToday,
   getDay,
-  startOfDay
+  startOfDay,
+  subDays
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
@@ -74,6 +75,35 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('dataSelecionada', format(selectedDate, 'yyyy-MM-dd'));
   }, [selectedDate]);
+
+  // 3. Relógio e Atualização automática do dia (Meia-noite)
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const currentNow = new Date();
+      
+      // Verifica se o dia mudou comparando as strings de data
+      const currentDayStr = format(currentNow, 'yyyy-MM-dd');
+      const lastDayStr = format(now, 'yyyy-MM-dd');
+      
+      if (currentDayStr !== lastDayStr) {
+        console.log('%c Agenda: O dia mudou! Atualizando para ' + currentDayStr, 'background: #065f46; color: #fff');
+        
+        const yesterday = subDays(currentNow, 1);
+        
+        // Se a data selecionada era o dia que acabou de passar, movemos para o novo hoje
+        if (isSameDay(selectedDate, yesterday)) {
+          setSelectedDate(startOfDay(currentNow));
+          setCurrentMonth(currentNow);
+        }
+      }
+      
+      setNow(currentNow);
+    }, 30000); // Atualiza a cada 30 segundos
+
+    return () => clearInterval(interval);
+  }, [now, selectedDate]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewAll, setViewAll] = useState(false);
@@ -209,7 +239,13 @@ export default function App() {
           <div className="w-8 h-8 md:w-10 md:h-10 bg-emerald-700 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-900/20">
             <CalendarIcon className="text-white w-4 h-4 md:w-5 md:h-5" />
           </div>
-          <h1 className="text-xl md:text-2xl font-serif font-bold text-emerald-950 tracking-tight">Minha Agenda</h1>
+          <div className="flex flex-col">
+            <h1 className="text-xl md:text-2xl font-serif font-bold text-emerald-950 tracking-tight leading-tight">Minha Agenda</h1>
+            <div className="flex items-center gap-2 text-[10px] font-bold text-emerald-600 uppercase tracking-widest">
+              <Clock className="w-3 h-3" />
+              <span>{format(now, 'HH:mm')} • {format(now, 'dd/MM/yyyy')}</span>
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -307,6 +343,11 @@ export default function App() {
             <div className="flex flex-col gap-1">
               <h2 className="text-2xl md:text-4xl font-serif font-bold text-stone-900 capitalize leading-tight">
                 {viewAll ? 'Todos os Compromissos' : format(selectedDate, "EEEE, d 'de' MMMM", { locale: ptBR })}
+                {isSameDay(selectedDate, now) && !viewAll && (
+                  <span className="ml-3 text-emerald-600 font-mono text-xl md:text-2xl align-middle opacity-80">
+                    {format(now, 'HH:mm')}
+                  </span>
+                )}
               </h2>
               <p className="text-stone-500 font-medium text-sm md:text-base">
                 {viewAll 
